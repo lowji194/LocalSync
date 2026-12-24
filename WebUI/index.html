@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LocalSync</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <div data-ui-style="macos-pastel-glass" class="desktop-app" data-page="jobs">
+    <!-- Màn hình chào / Thiết lập lần đầu -->
+    <section id="setupView" class="setup-shell hidden" aria-label="Thiết lập ban đầu">
+      <header class="desktop-topbar setup-topbar">
+        <div class="topbar-title-group">
+          <img src="/logo.png" alt="LocalSync" class="menubar-logo" width="24" height="24" />
+          <span>LocalSync</span>
+        </div>
+        <div class="topbar-drag" data-drag-region="1"></div>
+        <div class="topbar-controls">
+          <div class="theme-picker" role="group" aria-label="Giao diện">
+            <button type="button" data-theme-btn="light" aria-label="Sáng" aria-pressed="true" title="Sáng">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.5v2.2M12 19.3v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </button>
+            <button type="button" data-theme-btn="dark" aria-label="Tối" aria-pressed="false" title="Tối">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <button type="button" class="desk-button" data-variant="soft" data-tone="indigo" id="btnSetupSettingsTop">Cài đặt</button>
+          <div class="traffic-lights topbar-window-controls" role="group" aria-label="Điều khiển cửa sổ">
+            <button type="button" class="traffic-btn is-min" data-win-action="minimize" aria-label="Thu nhỏ" title="Thu nhỏ">
+              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.75 6h6.5"/></svg>
+            </button>
+            <button type="button" class="traffic-btn is-max" data-win-action="maximize" aria-label="Phóng to" title="Phóng to">
+              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.3 8.7L8.7 3.3M5.4 3.3H8.7V6.6M6.6 8.7H3.3V5.4"/></svg>
+            </button>
+            <button type="button" class="traffic-btn is-close" data-win-action="close" aria-label="Đóng xuống khay" title="Đóng xuống khay">
+              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"/></svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="setup-stage">
+        <div class="ui-card setup-card">
+          <img src="/logo.png" alt="" class="setup-logo" width="66" height="66" />
+
+          <div class="stepper" aria-label="Các bước thiết lập">
+            <div class="step active" id="stepNav1">
+              <span class="step-num">1</span>
+              <span>Đăng nhập</span>
+            </div>
+            <span class="step-line" aria-hidden="true"></span>
+            <div class="step" id="stepNav2">
+              <span class="step-num">2</span>
+              <span>Chọn thư mục</span>
+            </div>
+            <span class="step-line" aria-hidden="true"></span>
+            <div class="step" id="stepNav3">
+              <span class="step-num">3</span>
+              <span>Đồng bộ</span>
+            </div>
+          </div>
+
+          <div id="setupEngineWarn" class="status-strip danger hidden">
+            <span>Chưa tìm thấy thành phần đồng bộ trên máy tính.</span>
+            <button type="button" class="desk-button" data-variant="soft" data-tone="rose" id="btnSetupInstallEngine">Cài đặt ngay</button>
+          </div>
+
+          <!-- Bước 1 -->
+          <div id="setupStep1" class="setup-body">
+            <h1>Chào mừng đến LocalSync</h1>
+            <p class="setup-desc">Đăng nhập Google Drive hoặc OneDrive, chọn thư mục lưu trữ trên máy và mọi thay đổi sẽ tự động đồng bộ qua lại.</p>
+
+            <div id="setupLoginIdle" class="setup-action-box">
+              <div class="provider-btn-row">
+                <button type="button" class="desk-button btn-lg" data-variant="primary" data-tone="blue" id="btnSetupLogin">Đăng nhập Google Drive</button>
+                <button type="button" class="desk-button btn-lg" data-variant="soft" data-tone="cyan" id="btnSetupLoginOneDrive">Đăng nhập OneDrive</button>
+              </div>
+              <button type="button" class="desk-button btn-sm" data-variant="soft" data-tone="indigo" id="btnSetupCustomGoogle">Dùng Client ID riêng cho Google Drive</button>
+              <p class="setup-hint">Xác thực trực tiếp trên trình duyệt chính thức. Khóa và mật khẩu chỉ lưu bảo mật trên máy của bạn.</p>
+            </div>
+
+            <div id="setupLoginWaiting" class="status-strip info hidden">
+              <div class="waiting-row">
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="setupWaitingText">Đang chờ bạn hoàn tất đăng nhập trên trình duyệt...</span>
+              </div>
+              <div class="strip-actions">
+                <button type="button" class="desk-button btn-sm" data-variant="soft" data-tone="blue" id="btnSetupCheckLogin">Kiểm tra lại</button>
+                <button type="button" class="desk-button btn-sm" data-variant="soft" data-tone="rose" id="btnSetupCancelLogin">Hủy</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bước 2 -->
+          <div id="setupStep2" class="setup-body hidden">
+            <h1>Chọn thư mục lưu trữ</h1>
+            <p class="setup-desc">Tệp nằm trực tiếp trên ổ đĩa máy tính để mở tức thì và tự động đồng bộ hai chiều như OneDrive.</p>
+
+            <form id="formQuickSetup" class="setup-form">
+              <div class="field" id="setupAccountWrap">
+                <label for="setupRemoteName">Tài khoản đã đăng nhập</label>
+                <select id="setupRemoteName" class="ui-input"></select>
+              </div>
+
+              <div class="field">
+                <label for="setupLocalPath">Thư mục trên máy tính</label>
+                <div class="input-row">
+                  <input id="setupLocalPath" class="ui-input" type="text" required placeholder="Ví dụ: E:\LocalSync" />
+                  <button type="button" class="desk-button" data-variant="soft" data-tone="slate" id="btnSetupBrowseLocal">Chọn thư mục</button>
+                </div>
+              </div>
+
+              <div class="field" id="setupCloudWrap">
+                <button type="button" class="link-btn" id="btnToggleCloudOpt">Chọn thư mục riêng trên đám mây (mặc định là thư mục gốc)</button>
+                <div id="setupCloudInputRow" class="input-row hidden">
+                  <input id="setupRemotePath" class="ui-input" type="text" placeholder="Để trống để đồng bộ thư mục gốc" />
+                  <button type="button" class="desk-button" data-variant="soft" data-tone="cyan" id="btnSetupBrowseCloud">Duyệt đám mây</button>
+                </div>
+              </div>
+
+              <button type="submit" class="desk-button btn-lg full-w" data-variant="primary" data-tone="emerald" id="btnSetupFinish">Bắt đầu đồng bộ hai chiều</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Không gian làm việc 2 cột chuẩn ClearDesk macOS Pastel Glass -->
+    <div id="workspaceView" class="ui-shell desktop-shell hidden">
+      <aside class="ui-nav desktop-nav" aria-label="Điều hướng chính">
+        <button type="button" class="desktop-brand" id="btnBrandHome">
+          <img src="/logo.png" alt="" class="brand-icon" width="32" height="32" />
+          <span>LocalSync</span>
+        </button>
+
+        <nav class="desktop-links" id="mainTabs" role="tablist">
+          <div class="nav-group">
+            <div class="nav-group-name">Đồng bộ</div>
+            <button type="button" class="nav-item tool-jobs" role="tab" aria-selected="true" aria-current="page" data-tab="jobs">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/>
+              </svg>
+              <span>Thư mục</span>
+            </button>
+            <button type="button" class="nav-item tool-history" role="tab" aria-selected="false" data-tab="history">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.85"/>
+                <path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Lịch sử</span>
+            </button>
+          </div>
+
+          <div class="nav-group">
+            <div class="nav-group-name">Quản lý</div>
+            <button type="button" class="nav-item tool-accounts" role="tab" aria-selected="false" data-tab="accounts">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                <path d="M7 18a4 4 0 0 1-.8-7.92A5.5 5.5 0 0 1 17 8.5a3.5 3.5 0 0 1 .5 6.96H7Z" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/>
+              </svg>
+              <span>Tài khoản</span>
+            </button>
+            <button type="button" class="nav-item tool-settings" role="tab" aria-selected="false" data-tab="settings">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.85"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" stroke="currentColor" stroke-width="1.6"/>
+              </svg>
+              <span>Cài đặt</span>
+            </button>
+          </div>
+        </nav>
+
+        <div class="desktop-footer">
+          <div class="sidebar-summary">
+            <div><span>Trạng thái</span><strong id="sidebarStatusText">Sẵn sàng</strong></div>
+            <div><span>Lịch đám mây</span><strong id="sidebarScheduleText">5 phút</strong></div>
+            <div><span>Tài khoản</span><strong id="sidebarAccountCount">0</strong></div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="desktop-main">
+        <header class="desktop-topbar">
+          <div class="topbar-title-group">
+            <span class="topbar-dot" aria-hidden="true"></span>
+            <span id="topbarTitle">Thư mục đồng bộ</span>
+          </div>
+          <div class="topbar-drag" data-drag-region="1"></div>
+          <div class="topbar-controls">
+            <div class="theme-picker" role="group" aria-label="Giao diện">
+              <button type="button" data-theme-btn="light" aria-label="Sáng" aria-pressed="true" title="Sáng">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.5v2.2M12 19.3v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </button>
+              <button type="button" data-theme-btn="dark" aria-label="Tối" aria-pressed="false" title="Tối">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+            <button type="button" class="desk-button btn-sm" data-variant="primary" data-tone="blue" id="btnAddJob">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+              <span>Thêm thư mục</span>
+            </button>
+            <div class="traffic-lights topbar-window-controls" role="group" aria-label="Điều khiển cửa sổ">
+              <button type="button" class="traffic-btn is-min" data-win-action="minimize" aria-label="Thu nhỏ" title="Thu nhỏ">
+                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.75 6h6.5"/></svg>
+              </button>
+              <button type="button" class="traffic-btn is-max" data-win-action="maximize" aria-label="Phóng to" title="Phóng to">
+                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.3 8.7L8.7 3.3M5.4 3.3H8.7V6.6M6.6 8.7H3.3V5.4"/></svg>
+              </button>
+              <button type="button" class="traffic-btn is-close" data-win-action="close" aria-label="Đóng xuống khay" title="Đóng xuống khay">
+                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5"/></svg>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <div class="desktop-content">
+          <div class="workspace-pane">
+            <div class="app-page">
+              <div id="activeBanner" class="ui-card active-banner hidden" role="status" aria-live="polite">
+                <div class="active-main">
+                  <div class="active-head">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span id="activeText">Đang đồng bộ...</span>
+                  </div>
+                  <div id="activeDetail" class="active-detail">Đang kiểm tra tệp thay đổi...</div>
+                  <div class="progress-track" aria-hidden="true"><div class="progress-bar"></div></div>
+                </div>
+                <button type="button" class="desk-button btn-sm" data-variant="soft" data-tone="rose" id="btnStopRun">Dừng</button>
+              </div>
+
+              <div id="pausedBanner" class="status-strip warn hidden" role="status">
+                <span>Đồng bộ tự động đang tạm dừng. Bạn vẫn có thể bấm Đồng bộ khi cần.</span>
+                <button type="button" class="desk-button btn-sm" data-variant="primary" data-tone="emerald" id="btnResumeTop">Tiếp tục</button>
+              </div>
+
+              <div id="missingAccountBanner" class="status-strip warn hidden" role="status">
+                <span id="missingAccountText">Chưa có phiên đăng nhập đám mây.</span>
+                <div class="strip-actions">
+                  <button type="button" class="desk-button btn-sm" data-variant="soft" data-tone="indigo" id="btnReconnectCustomGoogle">Client ID</button>
+                  <button type="button" class="desk-button btn-sm" data-variant="primary" data-tone="blue" id="btnReconnectGoogle">Google Drive</button>
+                  <button type="button" class="desk-button btn-sm" data-variant="soft" data-tone="cyan" id="btnReconnectOneDrive">OneDrive</button>
+                </div>
+              </div>
+
+              <!-- Tab 1: Thư mục -->
+              <section id="tab-jobs" class="panel" aria-labelledby="heading-jobs">
+                <header class="ui-card page-header-card">
+                  <div>
+                    <h1 id="heading-jobs" class="ui-heading">Thư mục đồng bộ</h1>
+                    <p class="ui-muted" id="summaryLine">Sẵn sàng. Tự động đồng bộ hai chiều khi tệp thay đổi.</p>
+                  </div>
+                  <div class="head-actions">
+                    <button type="button" class="desk-button" data-variant="soft" data-tone="amber" id="btnPauseToggle">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M9 6v12M15 6v12" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>
+                      <span>Tạm dừng</span>
+                    </button>
+                    <button type="button" class="desk-button" data-variant="primary" data-tone="emerald" id="btnSyncAll">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M5 10a7 7 0 0 1 12.1-4.8L19 7M19 3v4h-4M19 14a7 7 0 0 1-12.1 4.8L5 17M5 21v-4h4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <span>Đồng bộ tất cả</span>
+                    </button>
+                  </div>
+                </header>
+
+                <div id="engineWarning" class="status-strip danger hidden">
+                  <span>Chưa tìm thấy thành phần đồng bộ trên máy tính.</span>
+                  <button type="button" class="desk-button btn-sm" data-variant="soft" data-tone="rose" id="btnQuickInstallEngine">Cài đặt bản độc lập</button>
+                </div>
+
+                <div class="cards-stack" id="jobsList">
+                  <div class="ui-card empty-state">
+                    <p class="empty-title">Chưa có thư mục đồng bộ</p>
+                    <p class="empty-desc">Bấm Thêm thư mục để chọn nơi lưu trữ trên máy tính và kết nối đám mây.</p>
+                  </div>
+                </div>
+
+                <p class="subtle-foot" id="scheduleSummary">Kiểm tra đám mây mỗi 15 phút (chỉnh trong Cài đặt).</p>
+              </section>
+
+              <!-- Tab 2: Tài khoản -->
+              <section id="tab-accounts" class="panel hidden" aria-labelledby="heading-accounts">
+                <header class="ui-card page-header-card">
+                  <div>
+                    <h1 id="heading-accounts" class="ui-heading">Tài khoản đám mây</h1>
+                    <p class="ui-muted">Quản lý Google Drive và OneDrive đã kết nối trên máy tính của bạn.</p>
+                  </div>
+                  <div class="head-actions">
+                    <button type="button" class="desk-button" data-variant="soft" data-tone="slate" id="btnRefreshAccounts">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M5 10a7 7 0 0 1 12.1-4.8L19 7M19 3v4h-4M19 14a7 7 0 0 1-12.1 4.8L5 17M5 21v-4h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <span>Làm mới</span>
+                    </button>
+                    <button type="button" class="desk-button" data-variant="soft" data-tone="cyan" id="btnQuickAddOneDrive">
+                      <svg viewBox="0 0 64 40" width="16" height="11" aria-hidden="true"><path d="M16.2 38h33.4C56.9 38 62.8 32.1 62.8 24.8c0-6.5-4.7-12-11-13-2.6-6.2-8.7-10.6-15.8-10.6-8.4 0-15.4 6.1-16.8 14.1C11 16 4.6 22.8 4.6 31.1 4.6 34.9 9.8 38 16.2 38z" fill="#0364B8"/><path d="M27.4 16.6C24.2 12.1 19 9.1 13.1 9.1 6.2 9.1.8 14.6.8 21.4c0 9.1 7.4 16.6 16.6 16.6h21.8L27.4 16.6z" fill="#0078D4"/><path d="M17.4 38h32.2c7.3 0 13.2-5.9 13.2-13.2 0-1.2-.2-2.4-.5-3.5L17.4 38z" fill="#28A8EA"/></svg>
+                      <span>Thêm OneDrive</span>
+                    </button>
+                    <button type="button" class="desk-button" data-variant="primary" data-tone="blue" id="btnQuickAddAccount">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                      <span>Thêm Google Drive</span>
+                    </button>
+                  </div>
+                </header>
+
+                <div id="accountLoginWaiting" class="status-strip info hidden" role="status">
+                  <div class="waiting-row">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span id="accountWaitingText">Đang chờ bạn hoàn tất đăng nhập trên trình duyệt...</span>
+                  </div>
+                  <button type="button" class="desk-button btn-sm" data-variant="soft" data-tone="rose" id="btnCancelAccountLogin">Hủy</button>
+                </div>
+
+                <div class="cards-stack" id="accountsList">
+                  <div class="ui-card empty-state">
+                    <p class="empty-title">Chưa có tài khoản nào được kết nối</p>
+                    <p class="empty-desc">Bấm Thêm Google Drive hoặc Thêm OneDrive để đăng nhập.</p>
+                  </div>
+                </div>
+
+                <details class="ui-card advanced-account">
+                  <summary>Tùy chọn nâng cao (đặt tên riêng hoặc nhập Client ID khác)</summary>
+                  <form id="formAddAccount" class="advanced-form">
+                    <div class="grid-2">
+                      <div class="field">
+                        <label for="accountProvider">Dịch vụ</label>
+                        <select id="accountProvider" class="ui-input">
+                          <option value="drive">Google Drive</option>
+                          <option value="onedrive">OneDrive</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label for="accountName">Tên gợi nhớ (tùy chọn)</label>
+                        <input id="accountName" class="ui-input" type="text" placeholder="Ví dụ: congviec" pattern="[a-zA-Z0-9_-]{2,32}" autocomplete="off" />
+                      </div>
+                    </div>
+
+                    <div id="advClientIdFields" class="grid-2">
+                      <div class="field">
+                        <label for="advClientId">Client ID riêng (không bắt buộc)</label>
+                        <input id="advClientId" class="ui-input" type="text" placeholder="Dán Client ID của bạn" autocomplete="off" spellcheck="false" />
+                      </div>
+                      <div class="field">
+                        <label for="advClientSecret">Client Secret riêng (không bắt buộc)</label>
+                        <div class="input-row">
+                          <input id="advClientSecret" class="ui-input" type="password" placeholder="Dán Client Secret" autocomplete="off" spellcheck="false" />
+                          <button type="button" class="desk-button" data-variant="soft" data-tone="slate" id="btnToggleAdvSecret">Hiện</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="form-actions">
+                      <button type="submit" class="desk-button" data-variant="primary" data-tone="indigo">Đăng nhập tài khoản</button>
+                    </div>
+                  </form>
+                </details>
+              </section>
+
+              <!-- Tab 3: Cài đặt -->
+              <section id="tab-settings" class="panel hidden" aria-labelledby="heading-settings">
+                <header class="ui-card page-header-card">
+                  <div>
+                    <h1 id="heading-settings" class="ui-heading">Cài đặt</h1>
+                    <p class="ui-muted">Quản lý Client ID, thời gian đồng bộ, khởi động Windows và bộ lọc tệp tại một nơi.</p>
+                  </div>
+                  <button type="button" class="desk-button hidden" data-variant="soft" data-tone="slate" id="btnBackToSetup">Quay lại thiết lập</button>
+                </header>
+
+                <div class="ui-card settings-group">
+                  <div class="group-title">Tự động & Khởi động Windows</div>
+
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="chkAutoStart" />
+                    <div>
+                      <div class="label-strong">Tự khởi động cùng Windows</div>
+                      <div class="ui-muted small-note">Khởi chạy gọn ở khay hệ thống khi bạn đăng nhập máy tính.</div>
+                    </div>
+                  </label>
+
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="chkWatchLocal" checked />
+                    <div>
+                      <div class="label-strong">Tự động đồng bộ khi tệp trên máy thay đổi</div>
+                      <div class="ui-muted small-note">Gom nhịp 5 giây sau khi lưu tệp, giữ mức tải nền bằng 0 khi nghỉ.</div>
+                    </div>
+                  </label>
+
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="chkRunWhenClosed" />
+                    <div>
+                      <div class="label-strong">Vẫn đồng bộ khi đã thoát ứng dụng</div>
+                      <div class="ui-muted small-note">Chạy theo chu kỳ đã chọn ngay cả khi đã chọn Thoát hẳn ở khay hệ thống.</div>
+                    </div>
+                  </label>
+
+                  <div class="setting-inline-row">
+                    <div class="quick-info">
+                      <span class="label-strong">Thời gian đồng bộ tự động</span>
+                      <span id="settingsScheduleNote" class="ui-muted small-note">Kiểm tra thay đổi từ đám mây theo chu kỳ đã chọn.</span>
+                    </div>
+                    <div class="segmented" role="group" aria-label="Thời gian đồng bộ tự động">
+                      <button type="button" data-interval="0" class="seg-btn">Tắt</button>
+                      <button type="button" data-interval="5" class="seg-btn">5 phút</button>
+                      <button type="button" data-interval="15" class="seg-btn active">15 phút</button>
+                      <button type="button" data-interval="30" class="seg-btn">30 phút</button>
+                      <button type="button" data-interval="60" class="seg-btn">1 giờ</button>
+                      <button type="button" data-interval="180" class="seg-btn">3 giờ</button>
+                    </div>
+                  </div>
+                </div>
+
+                <form id="formDefaultGoogleClient" class="ui-card settings-form">
+                  <div>
+                    <div class="group-title no-pad">Google Drive: Client ID riêng</div>
+                    <p class="ui-muted small-note" id="defaultClientStatusText">Đang dùng mặc định. Lưu Client ID & Client Secret riêng giúp đồng bộ ổn định hơn.</p>
+                  </div>
+
+                  <div class="grid-2">
+                    <div class="field">
+                      <label for="defClientId">Client ID</label>
+                      <input id="defClientId" class="ui-input" type="text" placeholder="Dán Client ID của bạn" autocomplete="off" spellcheck="false" />
+                    </div>
+                    <div class="field">
+                      <label for="defClientSecret">Client Secret</label>
+                      <div class="input-row">
+                        <input id="defClientSecret" class="ui-input" type="password" placeholder="Dán Client Secret" autocomplete="off" spellcheck="false" />
+                        <button type="button" class="desk-button" data-variant="soft" data-tone="slate" id="btnToggleDefSecret">Hiện</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="form-actions">
+                    <button type="submit" class="desk-button" data-variant="primary" data-tone="indigo">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <span>Lưu Client ID</span>
+                    </button>
+                    <button type="button" class="desk-button hidden" data-variant="soft" data-tone="rose" id="btnClearDefClient">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <span>Xóa Client ID đã lưu</span>
+                    </button>
+                  </div>
+                </form>
+
+                <form id="formSettings" class="ui-card settings-form">
+                  <div class="group-title no-pad">Bộ lọc & Giới hạn tốc độ</div>
+
+                  <div class="field">
+                    <label for="globalExcludes">Danh sách bỏ qua chung (mỗi dòng một mẫu)</label>
+                    <textarea id="globalExcludes" class="ui-input" rows="7" spellcheck="false"></textarea>
+                  </div>
+
+                  <div class="field narrow">
+                    <label for="bandwidthLimit">Giới hạn tốc độ tải (MB/giây, 0 là không giới hạn)</label>
+                    <input id="bandwidthLimit" class="ui-input" type="number" min="0" max="1000" step="1" value="0" />
+                  </div>
+
+                  <div class="form-actions">
+                    <button type="submit" class="desk-button" data-variant="primary" data-tone="teal">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <span>Lưu bộ lọc & tốc độ</span>
+                    </button>
+                    <button type="button" class="desk-button" data-variant="soft" data-tone="slate" id="btnResetExcludes">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <span>Khôi phục mẫu mặc định</span>
+                    </button>
+                  </div>
+                </form>
+
+                <div class="ui-card quick-bar">
+                  <div class="quick-info">
+                    <span class="label-strong">Thành phần đồng bộ</span>
+                    <span id="engineStatusText" class="ui-muted small-note">Đang kiểm tra...</span>
+                  </div>
+                  <button type="button" class="desk-button" data-variant="soft" data-tone="cyan" id="btnInstallEngine">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span>Cài đặt / Cập nhật bản độc lập</span>
+                  </button>
+                </div>
+              </section>
+
+              <!-- Tab 4: Lịch sử -->
+              <section id="tab-history" class="panel hidden" aria-labelledby="heading-history">
+                <header class="ui-card page-header-card">
+                  <div>
+                    <h1 id="heading-history" class="ui-heading">Lịch sử đồng bộ</h1>
+                    <p class="ui-muted">Bấm vào từng dòng để xem chi tiết các tệp đã được cập nhật.</p>
+                  </div>
+                  <button type="button" class="desk-button" data-variant="soft" data-tone="rose" id="btnClearHistory">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span>Xóa lịch sử</span>
+                  </button>
+                </header>
+
+                <div class="ui-card history-card" id="historyList">
+                  <div class="empty-state">
+                    <p class="empty-title">Chưa có lượt đồng bộ nào</p>
+                    <p class="empty-desc">Kết quả sau mỗi lần đồng bộ sẽ hiển thị tại đây.</p>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Modal thêm/sửa thư mục -->
+    <div id="jobModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="ui-card modal-card">
+        <div class="modal-head">
+          <h2 id="modalTitle">Thêm thư mục đồng bộ</h2>
+          <button type="button" class="btn-close" id="btnCloseModal" aria-label="Đóng">×</button>
+        </div>
+
+        <form id="formJob" class="modal-form">
+          <input type="hidden" id="jobId" />
+
+          <div class="field">
+            <label for="jobName">Tên hiển thị</label>
+            <input id="jobName" class="ui-input" type="text" placeholder="Ví dụ: Tài liệu công việc" required maxlength="80" />
+          </div>
+
+          <div class="field">
+            <label for="jobLocalPath">Thư mục trên máy tính</label>
+            <div class="input-row">
+              <input id="jobLocalPath" class="ui-input" type="text" placeholder="Ví dụ: E:\TaiLieu" required />
+              <button type="button" class="desk-button" data-variant="soft" data-tone="slate" id="btnBrowseLocal">Chọn thư mục</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="jobRemoteName">Tài khoản đám mây (Google Drive / OneDrive)</label>
+            <select id="jobRemoteName" class="ui-input" required></select>
+          </div>
+
+          <div class="field">
+            <label for="jobRemotePath">Thư mục trên đám mây (để trống nếu là thư mục gốc)</label>
+            <div class="input-row">
+              <input id="jobRemotePath" class="ui-input" type="text" placeholder="Ví dụ: TaiLieu" />
+              <button type="button" class="desk-button" data-variant="soft" data-tone="cyan" id="btnBrowseCloud">Duyệt đám mây</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="jobMode">Chế độ đồng bộ</label>
+            <select id="jobMode" class="ui-input">
+              <option value="two_way">Đồng bộ hai chiều (cập nhật qua lại)</option>
+              <option value="upload">Chỉ gửi lên đám mây (đồng bộ một chiều)</option>
+              <option value="download">Chỉ tải về máy tính (đồng bộ một chiều)</option>
+              <option value="copy_up">Sao chép lên đám mây (không xóa bản cũ)</option>
+              <option value="copy_down">Sao chép về máy tính (không xóa bản cũ)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="jobExcludes">Bỏ qua riêng cho thư mục này (không bắt buộc)</label>
+            <textarea id="jobExcludes" class="ui-input" rows="3" placeholder="Ví dụ: *.bak&#10;temp/**" spellcheck="false"></textarea>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" id="jobEnabled" checked />
+            <span>Tự động đồng bộ thư mục này</span>
+          </label>
+
+          <div class="modal-actions">
+            <button type="button" class="desk-button" data-variant="soft" data-tone="slate" id="btnCancelModal">Hủy</button>
+            <button type="submit" class="desk-button" data-variant="primary" data-tone="blue">Lưu thư mục</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal duyệt thư mục đám mây -->
+    <div id="cloudModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cloudModalTitle">
+      <div class="ui-card modal-card modal-compact">
+        <div class="modal-head">
+          <h2 id="cloudModalTitle">Chọn thư mục trên đám mây</h2>
+          <button type="button" class="btn-close" id="btnCloseCloudModal" aria-label="Đóng">×</button>
+        </div>
+
+        <div class="cloud-nav">
+          <button type="button" class="desk-button btn-sm" data-variant="soft" data-tone="slate" id="btnCloudUp">Lên cấp trên</button>
+          <div class="cloud-breadcrumb" id="cloudBreadcrumb">/</div>
+        </div>
+
+        <div class="cloud-list" id="cloudFolderList">
+          <div class="empty-state small">Đang tải danh sách thư mục...</div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="desk-button" data-variant="soft" data-tone="slate" id="btnCancelCloudModal">Hủy</button>
+          <button type="button" class="desk-button" data-variant="primary" data-tone="cyan" id="btnSelectCloudPath">Chọn thư mục này</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Client ID riêng -->
+    <div id="customGoogleModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="customGoogleTitle">
+      <div class="ui-card modal-card modal-compact">
+        <div class="modal-head">
+          <h2 id="customGoogleTitle">Google Drive với Client ID riêng</h2>
+          <button type="button" class="btn-close" id="btnCloseCustomGoogle" aria-label="Đóng">×</button>
+        </div>
+
+        <form id="formCustomGoogle" class="modal-form">
+          <p class="ui-muted small-note">Thông tin chỉ được lưu trực tiếp trong tệp kết nối cục bộ trên máy tính của bạn.</p>
+
+          <div class="field">
+            <label for="cgAccountName">Tên gợi nhớ (để trống sẽ tự đặt)</label>
+            <input id="cgAccountName" class="ui-input" type="text" placeholder="Ví dụ: gdrive-1" pattern="[a-zA-Z0-9_-]{2,32}" autocomplete="off" />
+          </div>
+
+          <div class="field">
+            <label for="cgClientId">Client ID</label>
+            <input id="cgClientId" class="ui-input" type="text" required placeholder="Dán Client ID của bạn" autocomplete="off" spellcheck="false" />
+          </div>
+
+          <div class="field">
+            <label for="cgClientSecret">Client Secret</label>
+            <div class="input-row">
+              <input id="cgClientSecret" class="ui-input" type="password" required placeholder="Dán Client Secret" autocomplete="off" spellcheck="false" />
+              <button type="button" class="desk-button" data-variant="soft" data-tone="slate" id="btnToggleCgSecret">Hiện</button>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="desk-button" data-variant="soft" data-tone="slate" id="btnCancelCustomGoogle">Hủy</button>
+            <button type="submit" class="desk-button" data-variant="primary" data-tone="indigo">Đăng nhập Google Drive</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

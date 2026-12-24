@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LocalSync</title>
+  <link rel="stylesheet" href="/popup.css" />
+</head>
+<body>
+  <div class="flyout" id="flyoutRoot">
+    <header class="flyout-head">
+      <div class="brand" id="btnOpenWorkspace" title="Mở LocalSync">
+        <img src="/logo.png" alt="LocalSync" class="brand-logo" width="28" height="28" />
+        <div class="brand-copy">
+          <div class="brand-name">LocalSync</div>
+          <div id="popupStatusText" class="brand-sub">Đã sẵn sàng</div>
+        </div>
+      </div>
+      <div class="head-btns">
+        <button type="button" class="icon-only" id="btnOpenMain" title="Cài đặt" aria-label="Cài đặt">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.9"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="popupActive" class="flyout-active hidden">
+      <div class="active-left">
+        <span class="mini-spin" aria-hidden="true"></span>
+        <div class="active-copy">
+          <div id="popupActiveTitle" class="active-title">Đang đồng bộ...</div>
+          <div id="popupActiveMeta" class="active-meta"></div>
+        </div>
+      </div>
+      <button type="button" class="pill-btn rose" id="btnPopupStop">Dừng</button>
+    </div>
+
+    <main id="popupJobs" class="flyout-list"></main>
+
+    <footer class="flyout-foot">
+      <button type="button" class="foot-btn emerald" id="btnPopupPrimary">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M5 10a7 7 0 0 1 12.1-4.8L19 7M19 3v4h-4M19 14a7 7 0 0 1-12.1 4.8L5 17M5 21v-4h4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span id="btnPopupPrimaryLabel">Đồng bộ ngay</span>
+      </button>
+      <button type="button" class="foot-btn amber" id="btnPopupPause">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M9 6v12M15 6v12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <span id="btnPopupPauseLabel">Tạm dừng</span>
+      </button>
+      <button type="button" class="icon-only danger" id="btnPopupExit" title="Thoát hẳn" aria-label="Thoát hẳn">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M12 3v8M6.5 6.8a7.5 7.5 0 1 0 11 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </footer>
+  </div>
+  <script src="/popup.js"></script>
+</body>
+</html>
