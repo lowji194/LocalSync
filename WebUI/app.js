@@ -285,7 +285,6 @@ function renderStatus() {
 
   $('chkWatchLocal').checked = Boolean(state.watchLocalChanges);
   $('chkAutoStart').checked = Boolean(state.autoStart);
-  $('chkRunWhenClosed').checked = Boolean(state.config.schedule?.runWhenClosed);
   $('defaultClientStatusText').textContent = state.hasDefaultGoogleClient
     ? 'Đã lưu Client ID riêng (đã mã hóa bảo vệ trên Windows). Tự động dùng khi đăng nhập Google Drive.'
     : 'Đang dùng mặc định. Lưu Client ID & Client Secret riêng giúp tốc độ đồng bộ ổn định hơn.';
@@ -535,11 +534,16 @@ function renderSchedule() {
     $('scheduleSummary').textContent = 'Đồng bộ tự động đang tạm dừng (chỉnh trong Cài đặt).';
     $('settingsScheduleNote').textContent = 'Đang tạm dừng theo yêu cầu';
   } else if (sched.enabled) {
-    const next = state.nextInAppRunAt ? `, lần kế tiếp lúc ${formatShortTime(state.nextInAppRunAt)}` : '';
-    const bgNote = sched.runWhenClosed ? ' · chạy cả khi thoát ứng dụng' : '';
-    const text = `Mỗi ${sched.intervalMinutes} phút${next}${bgNote}`;
-    $('scheduleSummary').textContent = `Kiểm tra đám mây: ${text}.`;
-    $('settingsScheduleNote').textContent = text;
+    if (state.activeRun) {
+      const text = `Đang đồng bộ — sẽ đếm lại ${sched.intervalMinutes} phút sau khi xong`;
+      $('scheduleSummary').textContent = `Kiểm tra đám mây: ${text}.`;
+      $('settingsScheduleNote').textContent = text;
+    } else {
+      const next = state.nextInAppRunAt ? `, lần kế tiếp lúc ${formatShortTime(state.nextInAppRunAt)}` : '';
+      const text = `Mỗi ${sched.intervalMinutes} phút sau khi lượt trước xong${next}`;
+      $('scheduleSummary').textContent = `Kiểm tra đám mây: ${text}.`;
+      $('settingsScheduleNote').textContent = text;
+    }
   } else {
     const text = state.watchLocalChanges
       ? 'Đang tắt lịch định kỳ (vẫn tự đồng bộ khi lưu tệp trên máy)'
@@ -930,7 +934,7 @@ document.querySelectorAll('.seg-btn').forEach(btn => {
   btn.addEventListener('click', async () => {
     const mins = Number(btn.dataset.interval);
     try {
-      await invoke('schedule.apply', { enabled: mins > 0, intervalMinutes: mins > 0 ? mins : 15, runWhenClosed: Boolean($('chkRunWhenClosed').checked) });
+      await invoke('schedule.apply', { enabled: mins > 0, intervalMinutes: mins > 0 ? mins : 15, runWhenClosed: false });
       await refreshStatus();
       showToast(mins > 0 ? `Đã đặt kiểm tra đám mây mỗi ${mins} phút.` : 'Đã tắt lịch kiểm tra định kỳ.');
     } catch (err) { showToast(err.message, true); }
@@ -944,14 +948,6 @@ $('chkWatchLocal').addEventListener('change', async (e) => {
 $('chkAutoStart').addEventListener('change', async (e) => {
   try { await invoke('autostart.set', { enabled: e.target.checked }); showToast(e.target.checked ? 'Đã bật tự khởi động cùng Windows.' : 'Đã tắt tự khởi động cùng Windows.'); }
   catch (err) { e.target.checked = !e.target.checked; showToast(err.message, true); }
-});
-$('chkRunWhenClosed').addEventListener('change', async (e) => {
-  const sched = state.config.schedule || { enabled: false, intervalMinutes: 15 };
-  try {
-    await invoke('schedule.apply', { enabled: Boolean(sched.enabled), intervalMinutes: sched.intervalMinutes || 15, runWhenClosed: Boolean(e.target.checked) });
-    await refreshStatus();
-    showToast(e.target.checked ? 'Đã bật đồng bộ ngầm khi thoát ứng dụng.' : 'Chỉ tự đồng bộ khi ứng dụng đang mở.');
-  } catch (err) { e.target.checked = !e.target.checked; showToast(err.message, true); }
 });
 
 $('formSettings').addEventListener('submit', async (e) => {

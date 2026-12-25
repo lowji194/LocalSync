@@ -383,18 +383,10 @@
                     </div>
                   </label>
 
-                  <label class="checkbox-row">
-                    <input type="checkbox" id="chkRunWhenClosed" />
-                    <div>
-                      <div class="label-strong">Vẫn đồng bộ khi đã thoát ứng dụng</div>
-                      <div class="ui-muted small-note">Chạy theo chu kỳ đã chọn ngay cả khi đã chọn Thoát hẳn ở khay hệ thống.</div>
-                    </div>
-                  </label>
-
                   <div class="setting-inline-row">
                     <div class="quick-info">
                       <span class="label-strong">Thời gian đồng bộ tự động</span>
-                      <span id="settingsScheduleNote" class="ui-muted small-note">Kiểm tra thay đổi từ đám mây theo chu kỳ đã chọn.</span>
+                      <span id="settingsScheduleNote" class="ui-muted small-note">LocalSync tự kiểm tra thay đổi từ đám mây theo chu kỳ khi đang mở hoặc thu gọn ở khay hệ thống.</span>
                     </div>
                     <div class="segmented" role="group" aria-label="Thời gian đồng bộ tự động">
                       <button type="button" data-interval="0" class="seg-btn">Tắt</button>
@@ -481,7 +473,7 @@
                 <header class="ui-card page-header-card">
                   <div>
                     <h1 id="heading-history" class="ui-heading">Lịch sử đồng bộ</h1>
-                    <p class="ui-muted">Bấm vào từng dòng để xem chi tiết các tệp đã được cập nhật.</p>
+                    <p class="ui-muted">Chỉ lưu trong lúc ứng dụng đang mở — tự xóa khi tắt và mở lại. Bấm từng dòng để xem chi tiết.</p>
                   </div>
                   <button type="button" class="desk-button" data-variant="soft" data-tone="rose" id="btnClearHistory">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>

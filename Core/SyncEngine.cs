@@ -35,6 +35,8 @@ public sealed class SyncEngine
     public string ExecutablePath { get; }
 
     private readonly object _fileLock = new();
+    private readonly object _historyLock = new();
+    private readonly List<HistoryEntry> _sessionHistory = [];
     private readonly object _cacheLock = new();
     private string? _cachedEnginePath;
     private EngineInfo? _cachedEngineInfo;
@@ -64,6 +66,16 @@ public sealed class SyncEngine
         WebViewDataDir = Path.Combine(AppDataRoot, "webview2");
 
         EnsureDataDirs();
+        TryDeleteLegacyHistoryFile();
+    }
+
+    private void TryDeleteLegacyHistoryFile()
+    {
+        try
+        {
+            if (File.Exists(HistoryPath)) File.Delete(HistoryPath);
+        }
+        catch { }
     }
 
     public void EnsureDataDirs()
@@ -80,10 +92,6 @@ public sealed class SyncEngine
             if (!File.Exists(ConfigPath))
             {
                 WriteAtomic(ConfigPath, JsonSerializer.Serialize(new SyncConfig(), JsonOpts));
-            }
-            if (!File.Exists(HistoryPath))
-            {
-                WriteAtomic(HistoryPath, "[]");
             }
         }
     }
@@ -178,7 +186,7 @@ public sealed class SyncEngine
                 Enabled = cfg.Schedule?.Enabled ?? false,
                 IntervalMinutes = Math.Clamp((cfg.Schedule?.IntervalMinutes ?? 15) <= 0 ? 15 : cfg.Schedule!.IntervalMinutes, 5, 1440),
                 PauseOnMetered = cfg.Schedule?.PauseOnMetered ?? false,
-                RunWhenClosed = cfg.Schedule?.RunWhenClosed ?? false,
+                RunWhenClosed = false,
             },
             GlobalExcludes = (cfg.GlobalExcludes ?? [.. SyncConstants.DefaultExcludes])
                 .Select(x => (x ?? "").Trim())
@@ -200,43 +208,34 @@ public sealed class SyncEngine
 
     public List<HistoryEntry> LoadHistory()
     {
-        EnsureDataDirs();
-        lock (_fileLock)
+        lock (_historyLock)
         {
-            try
-            {
-                var raw = File.ReadAllText(HistoryPath, Encoding.UTF8);
-                return JsonSerializer.Deserialize<List<HistoryEntry>>(raw, JsonOpts) ?? [];
-            }
-            catch
-            {
-                return [];
-            }
+            return [.. _sessionHistory];
         }
     }
 
     public HistoryEntry AppendHistory(HistoryEntry entry)
     {
-        EnsureDataDirs();
         entry.Id = $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds():x}-{Guid.NewGuid().ToString("N")[..4]}";
         entry.At = DateTime.UtcNow.ToString("o");
-        lock (_fileLock)
+        lock (_historyLock)
         {
-            var list = LoadHistory();
-            list.Insert(0, entry);
-            if (list.Count > 200) list = list.Take(200).ToList();
-            WriteAtomic(HistoryPath, JsonSerializer.Serialize(list, JsonOpts));
+            _sessionHistory.Insert(0, entry);
+            if (_sessionHistory.Count > 200)
+            {
+                _sessionHistory.RemoveRange(200, _sessionHistory.Count - 200);
+            }
         }
         return entry;
     }
 
     public void ClearHistory()
     {
-        EnsureDataDirs();
-        lock (_fileLock)
+        lock (_historyLock)
         {
-            WriteAtomic(HistoryPath, "[]");
+            _sessionHistory.Clear();
         }
+        TryDeleteLegacyHistoryFile();
     }
 
     public string? FindEnginePath(bool forceRefresh = false)
@@ -397,13 +396,13 @@ public sealed class SyncEngine
 
     public void WarmSlowCaches()
     {
+        RemoveLegacyScheduledTask();
         _ = GetEngineInfo(forceRefresh: true);
-        var sched = GetScheduleStatus();
         var drives = ListLocalDrives();
         var suggested = SuggestDefaultLocalFolder();
         lock (_cacheLock)
         {
-            _cachedScheduleStatus = sched;
+            _cachedScheduleStatus = new ScheduleStatus { Registered = false };
             _cachedDrives = drives;
             _cachedSuggestedFolder = suggested;
         }
@@ -754,15 +753,74 @@ public sealed class SyncEngine
         return args;
     }
 
+    public static string StripAnsi(string? s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        return Regex.Replace(s, @"\x1B\[[0-9;]*m", "");
+    }
+
     public static bool IsGenericBisyncWrapper(string? rawMsg)
     {
-        var s = (rawMsg ?? "").ToLowerInvariant();
+        var s = StripAnsi(rawMsg).ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(s)) return true;
+        if (s.Contains("prior lock file") || s.Contains("ratelimit") || s.Contains("rate limit")
+            || s.Contains("duplicate") || s.Contains("invalid_grant") || s.Contains("token")
+            || s.Contains("permission denied") || s.Contains("access is denied")
+            || s.Contains("quota") || s.Contains("timeout") || s.Contains("timed out"))
+        {
+            return false;
+        }
         return s.Contains("bisync aborted")
             || s.Contains("bisync critical error")
             || s.Contains("must run --resync")
             || s.Contains("cannot find prior path")
             || s.Contains("failed to bisync");
+    }
+
+    private static void CleanStaleJobLockFiles(string jobWorkDir)
+    {
+        try
+        {
+            if (!Directory.Exists(jobWorkDir)) return;
+            foreach (var lckPath in Directory.EnumerateFiles(jobWorkDir, "*.lck"))
+            {
+                try
+                {
+                    var text = File.ReadAllText(lckPath);
+                    using var doc = JsonDocument.Parse(text);
+                    if (doc.RootElement.TryGetProperty("PID", out var pidProp))
+                    {
+                        var pidStr = pidProp.ValueKind == JsonValueKind.String
+                            ? pidProp.GetString()
+                            : pidProp.ToString();
+                        if (int.TryParse(pidStr, out var pid) && pid > 0)
+                        {
+                            var alive = false;
+                            try
+                            {
+                                using var p = Process.GetProcessById(pid);
+                                alive = !p.HasExited && p.ProcessName.Contains("rclone", StringComparison.OrdinalIgnoreCase);
+                            }
+                            catch { }
+                            if (!alive)
+                            {
+                                File.Delete(lckPath);
+                            }
+                        }
+                    }
+                }
+                catch
+                {
+                    try
+                    {
+                        var age = DateTime.UtcNow - File.GetLastWriteTimeUtc(lckPath);
+                        if (age > TimeSpan.FromMinutes(10)) File.Delete(lckPath);
+                    }
+                    catch { }
+                }
+            }
+        }
+        catch { }
     }
 
     public static string FriendlyError(string? rawMsg)
@@ -805,6 +863,10 @@ public sealed class SyncEngine
         CancellationToken ct)
     {
         var args = BuildEngineArgs(job, config, dryRun, firstSetup);
+        if (job.Mode == "two_way" && !dryRun)
+        {
+            CleanStaleJobLockFiles(Path.Combine(WorkDir, SanitizeSlug(job.Id)));
+        }
         var sw = Stopwatch.StartNew();
         long transfers = 0, bytes = 0, deletes = 0, errors = 0;
         double speedMBs = 0;
@@ -859,17 +921,32 @@ public sealed class SyncEngine
                     if (stats.TryGetProperty("deletes", out var d)) deletes = d.GetInt64();
                     if (stats.TryGetProperty("errors", out var e)) errors = e.GetInt64();
                     if (stats.TryGetProperty("speed", out var sp)) speedMBs = sp.GetDouble() / (1024.0 * 1024.0);
+                    if (stats.TryGetProperty("lastError", out var le) && le.ValueKind == JsonValueKind.String)
+                    {
+                        var errText = StripAnsi(le.GetString());
+                        if (!string.IsNullOrWhiteSpace(errText))
+                        {
+                            lastErrorRaw = errText;
+                            if (string.IsNullOrEmpty(rootErrorRaw) && !IsGenericBisyncWrapper(errText))
+                            {
+                                rootErrorRaw = errText;
+                            }
+                        }
+                    }
                     statsUpdated = true;
                 }
                 if (root.TryGetProperty("level", out var lvl))
                 {
                     var l = lvl.GetString() ?? "";
-                    if (l is "error" or "critical")
+                    if (l is "error" or "critical" or "notice")
                     {
                         if (root.TryGetProperty("msg", out var m))
                         {
-                            var msgText = m.GetString() ?? "";
-                            if (!string.IsNullOrWhiteSpace(msgText))
+                            var msgText = StripAnsi(m.GetString());
+                            var isNoticeFailure = l != "notice"
+                                || msgText.Contains("failed to ", StringComparison.OrdinalIgnoreCase)
+                                || msgText.Contains("prior lock file", StringComparison.OrdinalIgnoreCase);
+                            if (isNoticeFailure && !string.IsNullOrWhiteSpace(msgText))
                             {
                                 lastErrorRaw = msgText;
                                 if (string.IsNullOrEmpty(rootErrorRaw) && !IsGenericBisyncWrapper(msgText))
@@ -1060,77 +1137,36 @@ public sealed class SyncEngine
         catch { }
     }
 
-    public ScheduleStatus GetScheduleStatus()
+    public void RemoveLegacyScheduledTask()
     {
         try
         {
-            var output = RunQuickCapture("schtasks.exe", ["/Query", "/TN", SyncConstants.TaskName, "/FO", "LIST"], 5000);
-            var nextMatch = Regex.Match(output, @"Next Run Time:\s*(.+)", RegexOptions.IgnoreCase);
-            var statusMatch = Regex.Match(output, @"Status:\s*(.+)", RegexOptions.IgnoreCase);
-            return new ScheduleStatus
+            var psiDel = new ProcessStartInfo("schtasks.exe")
             {
-                Registered = true,
-                NextRun = nextMatch.Success ? nextMatch.Groups[1].Value.Trim() : "",
-                Status = statusMatch.Success ? statusMatch.Groups[1].Value.Trim() : "",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
             };
+            psiDel.ArgumentList.Add("/Delete");
+            psiDel.ArgumentList.Add("/TN");
+            psiDel.ArgumentList.Add(SyncConstants.TaskName);
+            psiDel.ArgumentList.Add("/F");
+            using var p = Process.Start(psiDel);
+            p?.WaitForExit(5000);
         }
-        catch
-        {
-            return new ScheduleStatus { Registered = false };
-        }
+        catch { }
+    }
+
+    public ScheduleStatus GetScheduleStatus()
+    {
+        return new ScheduleStatus { Registered = false };
     }
 
     public ScheduleStatus ApplyWindowsSchedule(ScheduleConfig schedule)
     {
-        if (!schedule.Enabled || !schedule.RunWhenClosed)
-        {
-            try
-            {
-                var psiDel = new ProcessStartInfo("schtasks.exe")
-                {
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                };
-                psiDel.ArgumentList.Add("/Delete");
-                psiDel.ArgumentList.Add("/TN");
-                psiDel.ArgumentList.Add(SyncConstants.TaskName);
-                psiDel.ArgumentList.Add("/F");
-                using var p = Process.Start(psiDel);
-                p?.WaitForExit(5000);
-            }
-            catch { }
-            return new ScheduleStatus { Registered = false };
-        }
-
-        var mins = Math.Clamp(schedule.IntervalMinutes <= 0 ? 60 : schedule.IntervalMinutes, 5, 1440);
-        var tr = $"\"{ExecutablePath}\" --scheduled";
-        var psi = new ProcessStartInfo("schtasks.exe")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        psi.ArgumentList.Add("/Create");
-        psi.ArgumentList.Add("/F");
-        psi.ArgumentList.Add("/TN");
-        psi.ArgumentList.Add(SyncConstants.TaskName);
-        psi.ArgumentList.Add("/SC");
-        psi.ArgumentList.Add("MINUTE");
-        psi.ArgumentList.Add("/MO");
-        psi.ArgumentList.Add(mins.ToString());
-        psi.ArgumentList.Add("/TR");
-        psi.ArgumentList.Add(tr);
-
-        using var proc = Process.Start(psi) ?? throw new InvalidOperationException("Không thể cập nhật lịch tự động trên Windows.");
-        proc.WaitForExit(10000);
-        if (proc.ExitCode != 0)
-        {
-            throw new InvalidOperationException("Không thể cập nhật lịch tự động trên Windows.");
-        }
-        var st = GetScheduleStatus();
+        RemoveLegacyScheduledTask();
+        var st = new ScheduleStatus { Registered = false };
         lock (_cacheLock) _cachedScheduleStatus = st;
         return st;
     }

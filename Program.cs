@@ -32,7 +32,8 @@ internal static class Program
 
         if (isScheduled)
         {
-            return SyncCoordinator.RunHeadlessScheduledAsync(engine).GetAwaiter().GetResult();
+            engine.RemoveLegacyScheduledTask();
+            return 0;
         }
 
         var suffix = "";

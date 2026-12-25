@@ -313,31 +313,77 @@ public sealed class SyncCoordinator : IDisposable
 
     public void ResetInAppTimer(ScheduleConfig schedule)
     {
-        _schedulerTimer?.Dispose();
-        _schedulerTimer = null;
-
-        bool paused;
-        lock (_syncLock) paused = _paused;
-
-        if (!schedule.Enabled || paused)
+        lock (_syncLock)
         {
-            lock (_syncLock) _nextInAppRunAt = null;
+            _schedulerTimer?.Dispose();
+            _schedulerTimer = null;
+
+            if (!schedule.Enabled || _paused)
+            {
+                _nextInAppRunAt = null;
+                return;
+            }
+
+            // Do not schedule a competing tick while a sync is still running;
+            // the active run's finally block will start a fresh full countdown when done.
+            if (_activeRun is not null)
+            {
+                _nextInAppRunAt = null;
+                return;
+            }
+
+            var mins = Math.Clamp(schedule.IntervalMinutes <= 0 ? 15 : schedule.IntervalMinutes, 5, 1440);
+            var interval = TimeSpan.FromMinutes(mins);
+            _nextInAppRunAt = DateTimeOffset.Now.Add(interval);
+
+            // One-shot timer so slow syncs never overlap or fire back-to-back.
+            _schedulerTimer = new System.Threading.Timer(_ => OnInAppTimerTick(), null, interval, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private void OnInAppTimerTick()
+    {
+        bool shouldWait = false;
+        lock (_syncLock)
+        {
+            _schedulerTimer?.Dispose();
+            _schedulerTimer = null;
+            if (_paused)
+            {
+                _nextInAppRunAt = null;
+                return;
+            }
+            if (_activeRun is not null)
+            {
+                _nextInAppRunAt = null;
+                shouldWait = true;
+            }
+        }
+        if (shouldWait)
+        {
+            RaiseStateChanged();
             return;
         }
-
-        var mins = Math.Clamp(schedule.IntervalMinutes <= 0 ? 15 : schedule.IntervalMinutes, 5, 1440);
-        var interval = TimeSpan.FromMinutes(mins);
-        lock (_syncLock) _nextInAppRunAt = DateTimeOffset.Now.Add(interval);
-
-        _schedulerTimer = new System.Threading.Timer(_ =>
+        if (Engine.IsExternalLockActive())
         {
-            lock (_syncLock)
-            {
-                if (_paused) return;
-                _nextInAppRunAt = DateTimeOffset.Now.Add(interval);
-            }
-            _ = RunAllJobsAsync(isAutoTriggered: true);
-        }, null, interval, interval);
+            // Another process is still syncing; re-check after a full interval instead of overlapping.
+            ResetInAppTimer(Engine.LoadConfig().Schedule);
+            RaiseStateChanged();
+            return;
+        }
+        var (started, _) = RunAllJobsAsync(isAutoTriggered: true).GetAwaiter().GetResult();
+        if (!started)
+        {
+            ResetInAppTimer(Engine.LoadConfig().Schedule);
+            RaiseStateChanged();
+        }
+    }
+
+    private void PauseSchedulerWhileRunningLocked()
+    {
+        _schedulerTimer?.Dispose();
+        _schedulerTimer = null;
+        _nextInAppRunAt = null;
     }
 
     public void RebuildWatchers(SyncConfig? cfg = null)
@@ -491,7 +537,7 @@ public sealed class SyncCoordinator : IDisposable
             Enabled = incoming.Enabled,
             IntervalMinutes = Math.Clamp(incoming.IntervalMinutes <= 0 ? 15 : incoming.IntervalMinutes, 5, 1440),
             PauseOnMetered = incoming.PauseOnMetered,
-            RunWhenClosed = incoming.RunWhenClosed,
+            RunWhenClosed = false,
         };
         Engine.SaveConfig(cfg);
         ResetInAppTimer(cfg.Schedule);
@@ -677,6 +723,7 @@ public sealed class SyncCoordinator : IDisposable
         lock (_syncLock)
         {
             _runCts = cts;
+            PauseSchedulerWhileRunningLocked();
             _activeRun = new ActiveRunInfo
             {
                 JobId = job.Id,
@@ -714,6 +761,7 @@ public sealed class SyncCoordinator : IDisposable
                     _suppressWatchUntil = DateTimeOffset.UtcNow.AddSeconds(3);
                 }
                 Engine.ReleaseLock();
+                ResetInAppTimer(Engine.LoadConfig().Schedule);
                 RaiseStateChanged();
             }
         });
@@ -755,6 +803,7 @@ public sealed class SyncCoordinator : IDisposable
         lock (_syncLock)
         {
             _runCts = cts;
+            PauseSchedulerWhileRunningLocked();
             _activeRun = new ActiveRunInfo
             {
                 JobId = jobs[0].Id,
@@ -827,6 +876,7 @@ public sealed class SyncCoordinator : IDisposable
                     _suppressWatchUntil = DateTimeOffset.UtcNow.AddSeconds(3);
                 }
                 Engine.ReleaseLock();
+                ResetInAppTimer(Engine.LoadConfig().Schedule);
                 RaiseStateChanged();
             }
         });
