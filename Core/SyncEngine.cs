@@ -1032,10 +1032,8 @@ public sealed class SyncEngine
         }
 
         var ok = proc.ExitCode == 0 && errors == 0;
-        var mb = (bytes / (1024.0 * 1024.0)).ToString("0.0");
-        var prefix = dryRun ? "Chạy thử xong: " : "Hoàn tất: ";
         var summary = ok
-            ? $"{prefix}{transfers} tệp cập nhật ({mb} MB), {deletes} tệp xóa, trong {durationSec} giây."
+            ? FormatCompactSummary(dryRun, transfers, bytes, deletes, durationSec)
             : FriendlyError(string.IsNullOrEmpty(rootErrorRaw) ? lastErrorRaw : rootErrorRaw);
 
         return new SyncRunResult
@@ -1050,6 +1048,35 @@ public sealed class SyncEngine
             Summary = summary,
             Actions = recentActions,
         };
+    }
+
+    private static string FormatDurationShort(int seconds)
+    {
+        if (seconds < 60) return $"{seconds}s";
+        var mins = seconds / 60;
+        var secs = seconds % 60;
+        return secs > 0 ? $"{mins}p{secs:00}s" : $"{mins}p";
+    }
+
+    private static string FormatCompactSummary(bool dryRun, long transfers, long bytes, long deletes, int durationSec)
+    {
+        var dur = FormatDurationShort(durationSec);
+        var parts = new List<string>();
+        if (transfers > 0)
+        {
+            var mb = bytes / (1024.0 * 1024.0);
+            parts.Add(mb >= 0.1 ? $"{transfers} tệp ({mb:0.0} MB)" : $"{transfers} tệp");
+        }
+        if (deletes > 0)
+        {
+            parts.Add($"xóa {deletes}");
+        }
+        var prefix = dryRun ? "Chạy thử: " : "";
+        if (parts.Count == 0)
+        {
+            return $"{prefix}Đã đồng bộ · {dur}";
+        }
+        return $"{prefix}{string.Join(", ", parts)} · {dur}";
     }
 
     private static async Task ReadStreamLinesAsync(StreamReader reader, Action<string?> onLine)

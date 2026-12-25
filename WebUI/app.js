@@ -181,11 +181,29 @@ function accountOptionText(a) {
   return `${primary} (${providerLabel(a.type)})`;
 }
 
-function formatTime(iso) {
-  if (!iso) return 'Chưa chạy lần nào';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+function formatShortDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return r > 0 ? `${m}p${String(r).padStart(2, '0')}s` : `${m}p`;
+}
+
+function compactSummary(raw) {
+  if (!raw) return '';
+  const m = String(raw).match(/^(Hoàn tất|Chạy thử xong):\s*(\d+)\s*tệp cập nhật\s*\(([\d.,]+)\s*MB\),\s*(\d+)\s*tệp xóa,\s*trong\s*(\d+)\s*giây\.?$/i);
+  if (!m) return raw;
+  const isDry = m[1].toLowerCase().includes('chạy thử');
+  const transfers = Number(m[2]) || 0;
+  const mbText = m[3];
+  const mbVal = parseFloat(mbText.replace(',', '.')) || 0;
+  const deletes = Number(m[4]) || 0;
+  const dur = formatShortDuration(m[5]);
+  const parts = [];
+  if (transfers > 0) parts.push(mbVal >= 0.1 ? `${transfers} tệp (${mbText} MB)` : `${transfers} tệp`);
+  if (deletes > 0) parts.push(`xóa ${deletes}`);
+  const prefix = isDry ? 'Chạy thử: ' : '';
+  return parts.length === 0 ? `${prefix}Đã đồng bộ · ${dur}` : `${prefix}${parts.join(', ')} · ${dur}`;
 }
 
 function formatShortTime(iso) {
@@ -446,8 +464,9 @@ function renderJobs() {
     const remoteDesc = j.remotePath ? `${remoteLabel}/${j.remotePath}` : remoteLabel;
     const dotClass = isThisRunning ? 'syncing' : j.lastStatus === 'ok' ? 'ok' : j.lastStatus === 'error' ? 'error' : '';
     const metaClass = j.lastStatus === 'ok' ? 'ok' : j.lastStatus === 'error' ? 'error' : '';
+    const timeStr = formatShortTime(j.lastRunAt);
     const statusText = j.lastSummary
-      ? `${j.lastSummary} (${formatTime(j.lastRunAt)})`
+      ? (timeStr ? `${compactSummary(j.lastSummary)} (${timeStr})` : compactSummary(j.lastSummary))
       : j.enabled ? 'Chưa đồng bộ lần đầu' : 'Đã tạm tắt tự động';
     return `
       <div class="job-row">
@@ -585,8 +604,8 @@ async function loadHistory() {
               <span>${escapeHtml(item.jobName)}</span>
               <span class="row-mode">· ${escapeHtml(label)}${escapeHtml(countNote)}</span>
             </div>
-            <div class="row-meta ${cls}">${escapeHtml(item.summary)}</div>
-            <div class="row-path">${escapeHtml(formatTime(item.at))}</div>
+            <div class="row-meta ${cls}">${escapeHtml(compactSummary(item.summary))}</div>
+            <div class="row-path">${escapeHtml(formatShortTime(item.at))}</div>
           </div>
           ${actionsHtml}
         </div>`;
