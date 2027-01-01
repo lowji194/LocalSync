@@ -1,28 +1,24 @@
 # LocalSync
 
-Ứng dụng đồng bộ đám mây (Google Drive & OneDrive) dạng Windows `.exe` độc lập, xây dựng bằng C# / .NET 8 WinForms + WebView2, hoạt động gọn ở khay hệ thống (System Tray).
+**Ứng dụng đồng bộ và sao lưu đám mây (Google Drive & OneDrive) gọn nhẹ trên Windows, nằm sẵn ở khay hệ thống.**
 
-## Tính năng chính
-- **Giao diện Kính mờ macOS Pastel**: cửa sổ không viền bo góc, 3 nút điều khiển tròn bên phải, chế độ Sáng/Tối.
-- **Khay hệ thống thông minh**: popup thu gọn theo vị trí taskbar, tự co chiều cao theo số cặp thư mục, icon đổi màu theo trạng thái (nghỉ, đang đồng bộ, tạm dừng, lỗi).
-- **Đa tài khoản Google Drive & OneDrive**: đăng nhập OAuth qua trình duyệt, tự lấy tên/email/dung lượng tài khoản để hiển thị, hỗ trợ cấu hình Client ID riêng mã hóa bằng Windows DPAPI.
-- **Đồng bộ linh hoạt & bền bỉ**: 5 chế độ (`two_way`, `upload`, `download`, `copy_up`, `copy_down`), bộ lọc loại trừ chung/riêng, giới hạn băng thông, theo dõi thay đổi cục bộ nhẹ nền và bộ hẹn giờ tự chủ ngay trong ứng dụng (không phụ thuộc Task Scheduler).
-- **Tối ưu sao lưu tệp lớn**: mảnh tải lên 64 MB cho Google Drive, gom truy vấn danh sách, tự thử lại khi mạng chập chờn và khóa theo đúng tiến trình đang sống cho các lượt sao lưu dài nhiều giờ.
+[![Windows x64](https://img.shields.io/badge/Windows-10%2F11%20x64-0B63CE?style=flat-square&logo=windows)](https://github.com/lowji194/LocalSync/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/lowji194/LocalSync?label=Release&style=flat-square)](https://github.com/lowji194/LocalSync/releases/latest)
 
-## Dữ liệu ứng dụng
-- Cấu hình và bộ lọc: `%LOCALAPPDATA%\LocalSync\data\` (lịch sử đồng bộ chỉ lưu trong RAM của phiên chạy, tự xóa khi tắt app).
-- Thông tin Client ID riêng (mã hóa DPAPI): `%LOCALAPPDATA%\LocalSync\data\google-oauth.dat`
-- Thành phần đồng bộ độc lập (nếu cài trong app): `%LOCALAPPDATA%\LocalSync\bin\`
-- Cấu hình đăng nhập đám mây: `%APPDATA%\rclone\rclone.conf`
+**LocalSync** giúp bạn tự động giữ an toàn cho thư mục làm việc, ảnh và tài liệu cá nhân trên **Google Drive** hoặc **OneDrive** với giao diện tinh gọn, trực quan và chạy êm ái ở góc màn hình.
 
-## Tùy chọn dòng lệnh
-- `LocalSync.exe`: mở cửa sổ chính + biểu tượng khay hệ thống.
-- `LocalSync.exe --tray`: khởi động thu gọn ở khay hệ thống.
-- `LocalSync.exe --settings`: mở thẳng mục Cài đặt.
+## Tính năng nổi bật
 
-## Build từ mã nguồn
-Yêu cầu `.NET 8 SDK` (hoặc mới hơn hỗ trợ target `net8.0-windows`) và `Microsoft Edge WebView2 Runtime`.
+- **Giao diện kính mờ hiện đại:** Thiết kế gọn gàng, bo góc dịu mắt, hỗ trợ đầy đủ chế độ **Sáng** và **Tối**.
+- **Khay hệ thống thông minh:** Xem nhanh tình trạng từng cặp thư mục ngay khi bấm vào biểu tượng ở thanh tác vụ; màu biểu tượng tự thay đổi khi đang nghỉ, đang đồng bộ, tạm dừng hoặc gặp lỗi.
+- **Quản lý nhiều tài khoản Google Drive & OneDrive:** Đăng nhập nhanh qua trình duyệt, hiển thị rõ tên, email và dung lượng còn trống của từng tài khoản.
+- **5 chế độ đồng bộ linh hoạt:** Đồng bộ hai chiều, chỉ tải lên, chỉ tải về, sao lưu một chiều lên đám mây hoặc chép về máy — phù hợp mọi nhu cầu làm việc và lưu trữ.
+- **Tự động & chủ động kiểm soát:** Lọc bỏ tệp hoặc thư mục không cần sao lưu, giới hạn băng thông để không ảnh hưởng mạng khi làm việc, tự hẹn giờ và phát hiện thay đổi nhẹ nhàng ở chế độ nền.
+- **Bền bỉ với tệp dung lượng lớn:** Tự động thử lại khi mạng chập chờn và duy trì ổn định cho các đợt sao lưu kéo dài nhiều giờ.
 
-```powershell
-dotnet publish LocalSync.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
-```
+## Tải & bắt đầu sử dụng
+
+1. Tải **`LocalSync.exe`** mới nhất tại **[GitHub Releases](https://github.com/lowji194/LocalSync/releases/latest)**.
+2. Mở ứng dụng, kết nối tài khoản **Google Drive** hoặc **OneDrive** của bạn.
+3. Chọn thư mục trên máy tính, thư mục đích trên đám mây cùng chế độ đồng bộ mong muốn.
+4. Thu gọn xuống khay hệ thống để LocalSync tự động chăm sóc dữ liệu của bạn.
